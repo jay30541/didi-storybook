@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>《DiDi 找媽媽》有聲翻頁書</title>
+<style>
+  :root{
+    --forest:#16301f;
+    --forest-deep:#0d2015;
+    --lake:#9fd0d8;
+    --cream:#f7f2e2;
+    --cream-dim:#d8d2bd;
+    --didi-blue:#7aa8d8;
+    --accent:#e8c86e;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    font-family:"Yuanti TC","YouYuan","PingFang TC","Microsoft JhengHei",sans-serif;
+    background:
+      radial-gradient(ellipse 90% 60% at 50% 38%, #24502f 0%, var(--forest) 55%, var(--forest-deep) 100%);
+    color:var(--cream);
+    display:flex;flex-direction:column;align-items:center;
+    min-height:100%;overflow-x:hidden;
+    user-select:none;-webkit-user-select:none;
+  }
+  /* 漂浮小雲 */
+  .cloud{
+    position:fixed;top:7%;left:-140px;width:110px;opacity:.5;pointer-events:none;z-index:0;
+    animation:drift 90s linear infinite;
+  }
+  @keyframes drift{from{transform:translateX(0)}to{transform:translateX(120vw)}}
+  @media (prefers-reduced-motion:reduce){.cloud{animation:none;left:8%;}}
+
+  header{
+    text-align:center;padding:20px 16px 6px;z-index:2;
+  }
+  header h1{
+    font-size:clamp(20px,3.4vw,30px);letter-spacing:.14em;font-weight:700;
+    color:var(--cream);text-shadow:0 2px 12px rgba(0,0,0,.45);
+  }
+  header p{
+    margin-top:5px;font-size:clamp(11px,1.6vw,13px);letter-spacing:.28em;color:var(--lake);opacity:.85;
+  }
+
+  #stage{
+    flex:1;width:100%;display:flex;align-items:center;justify-content:center;
+    padding:14px 10px 8px;z-index:1;position:relative;
+  }
+  #bookBox{width:100%;display:flex;justify-content:center;}
+  @media (min-width:641px){
+    #bookBox{width:min(86%, calc((100vh - 230px) * 2.13));}
+  }
+  #book{filter:drop-shadow(0 22px 40px rgba(0,0,0,.55));transition:transform .8s cubic-bezier(.4,0,.2,1);}
+  #book img{width:100%;height:100%;object-fit:cover;display:block;}
+  .page{background:#efe9d6;}
+
+  /* 頁面提示 */
+  #viewLabel{
+    text-align:center;font-size:13px;letter-spacing:.18em;color:var(--cream-dim);
+    padding:6px 0 2px;min-height:22px;z-index:2;
+  }
+
+  /* 控制列 */
+  #bar{
+    width:min(760px,94vw);margin:6px auto 22px;z-index:2;
+    background:rgba(247,242,226,.10);
+    border:1px solid rgba(247,242,226,.18);
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    border-radius:60px;padding:10px 18px;
+    display:flex;align-items:center;gap:12px;
+  }
+  .btn{
+    background:none;border:none;color:var(--cream);cursor:pointer;
+    font-size:20px;line-height:1;padding:8px;border-radius:50%;
+    transition:transform .15s, background .15s;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .btn:hover{background:rgba(247,242,226,.14);}
+  .btn:active{transform:scale(.9);}
+  .btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+  #playBtn{
+    width:52px;height:52px;flex:none;border-radius:50%;
+    background:var(--cream);color:var(--forest);font-size:20px;
+    box-shadow:0 4px 14px rgba(0,0,0,.35);
+  }
+  #playBtn:hover{background:#fff;}
+  #seek{
+    flex:1;appearance:none;-webkit-appearance:none;height:6px;border-radius:3px;
+    background:linear-gradient(to right,var(--accent) var(--p,0%),rgba(247,242,226,.22) var(--p,0%));
+    cursor:pointer;
+  }
+  #seek::-webkit-slider-thumb{
+    appearance:none;-webkit-appearance:none;width:16px;height:16px;border-radius:50%;
+    background:var(--cream);box-shadow:0 2px 6px rgba(0,0,0,.4);
+  }
+  #seek::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--cream);border:none;}
+  #time{font-size:12px;letter-spacing:.06em;color:var(--cream-dim);flex:none;font-variant-numeric:tabular-nums;}
+
+  .toggle{
+    flex:none;display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;color:var(--cream-dim);
+  }
+  .toggle input{display:none;}
+  .knob{
+    width:36px;height:20px;border-radius:10px;background:rgba(247,242,226,.22);position:relative;transition:background .2s;
+  }
+  .knob::after{
+    content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;
+    background:var(--cream);transition:left .2s;
+  }
+  .toggle input:checked + .knob{background:var(--accent);}
+  .toggle input:checked + .knob::after{left:18px;}
+
+  #zoomOverlay{
+    position:fixed;inset:0;z-index:80;display:none;background:rgba(10,24,15,.96);
+    touch-action:none;
+  }
+  #zoomOverlay.open{display:block;}
+  #zoomViewport{position:absolute;inset:0;overflow:hidden;cursor:grab;}
+  #zoomViewport.dragging{cursor:grabbing;}
+  #zoomContent{position:absolute;left:0;top:0;transform-origin:0 0;display:flex;
+    box-shadow:0 10px 50px rgba(0,0,0,.6);}
+  #zoomContent img{display:block;height:100%;user-select:none;-webkit-user-drag:none;pointer-events:none;}
+  #zoomClose{
+    position:fixed;top:14px;right:14px;z-index:82;width:44px;height:44px;border-radius:50%;
+    border:none;background:rgba(247,242,226,.14);color:var(--cream);font-size:18px;cursor:pointer;
+    backdrop-filter:blur(6px);
+  }
+  #zoomNav{
+    position:fixed;left:50%;transform:translateX(-50%);bottom:max(16px, env(safe-area-inset-bottom));
+    z-index:82;display:flex;gap:8px;background:rgba(247,242,226,.12);border:1px solid rgba(247,242,226,.18);
+    border-radius:40px;padding:8px 12px;backdrop-filter:blur(8px);
+  }
+  #zoomNav button{
+    width:44px;height:44px;border-radius:50%;border:none;background:none;color:var(--cream);
+    font-size:20px;cursor:pointer;
+  }
+  #zoomNav button:hover{background:rgba(247,242,226,.14);}
+  #zoomHint{
+    position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:82;
+    font-size:12px;letter-spacing:.14em;color:rgba(247,242,226,.55);pointer-events:none;
+  }
+  #toast{
+    position:fixed;left:50%;bottom:110px;transform:translateX(-50%) translateY(20px);
+    background:var(--cream);color:var(--forest);font-size:13px;letter-spacing:.08em;
+    padding:10px 20px;border-radius:30px;opacity:0;pointer-events:none;transition:all .3s;z-index:60;
+    box-shadow:0 6px 20px rgba(0,0,0,.4);
+  }
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+  @media (max-width:640px){
+    #bar{flex-wrap:wrap;border-radius:26px;padding:12px 16px;row-gap:8px;}
+    #seek{min-width:100%;order:5;}
+    header{padding-top:14px;}
+  }
+</style>
+</head>
+<body>
+
+<svg class="cloud" viewBox="0 0 110 50" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <ellipse cx="40" cy="32" rx="30" ry="14" fill="#f7f2e2"/>
+  <ellipse cx="65" cy="26" rx="24" ry="15" fill="#f7f2e2"/>
+  <ellipse cx="85" cy="34" rx="18" ry="10" fill="#f7f2e2"/>
+</svg>
+
+<header>
+  <h1>DiDi 找媽媽</h1>
+  <p>日月潭的有聲繪本</p>
+</header>
+
+<div id="stage"><div id="bookBox"><div id="book"></div></div></div>
+<div id="viewLabel"></div>
+
+<div id="bar">
+  <button class="btn" id="prevBtn" aria-label="上一頁">‹</button>
+  <button id="playBtn" class="btn" aria-label="播放">▶</button>
+  <button class="btn" id="nextBtn" aria-label="下一頁">›</button>
+  <button class="btn" id="zoomBtn" aria-label="放大檢視" title="放大看清楚文字">🔍</button>
+  <input type="range" id="seek" min="0" max="1000" value="0" aria-label="播放進度">
+  <span id="time">0:00 / 0:00</span>
+  <label class="toggle" title="音檔播到哪,書就翻到哪">
+    <input type="checkbox" id="syncToggle" checked><span class="knob"></span>自動翻頁
+  </label>
+</div>
+
+<div id="zoomOverlay">
+  <div id="zoomViewport"><div id="zoomContent"></div></div>
+  <div id="zoomHint">滾輪或雙指縮放 ‧ 拖曳移動 ‧ 雙擊快速放大</div>
+  <button id="zoomClose" aria-label="關閉">✕</button>
+  <div id="zoomNav">
+    <button id="zPrev" aria-label="上一頁">‹</button>
+    <button id="zOut" aria-label="縮小">−</button>
+    <button id="zIn" aria-label="放大">＋</button>
+    <button id="zNext" aria-label="下一頁">›</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div style="position:fixed;right:10px;bottom:8px;font-size:10px;letter-spacing:.1em;color:rgba(247,242,226,.35);z-index:5;">v7</div>
+
+<audio id="audio" preload="auto" src="narration.mp3"></audio>
+
+<script src="page-flip.browser.js"></script>
+<script>
+/* ============================================================
+   ★ 換頁時間點(秒)— 依導讀逐字稿對齊
+   view 0=封面 1=獻給 2=書名頁 3=白鹿傳說 4=森林裡的DiDi
+   5=小鳥綠綠 6=榕樹爺爺 7=白雲奶奶 8=日月潭邊 9=媽媽白鹿
+   10=守護日月潭 11=角色介紹(音樂收尾時翻入後停住)
+   12~15 附錄無旁白,設 9999 = 不自動翻,由讀者手動翻閱
+   ============================================================ */
+var SYNC_TIMES = [0, 4.3, 21.0, 23.4, 51.0, 80.2, 125.4, 173.6, 234.0, 292.5, 348.0, 398.0, 9999, 9999, 9999, 9999];
+
+var VIEW_NAMES = ["封面","獻給小旅人","書名頁","白鹿的傳說","森林裡的 DiDi","小鳥綠綠","榕樹爺爺","白雲奶奶","日月潭邊","媽媽白鹿","守護日月潭","DiDi 角色介紹","日月潭生態小夥伴","給家長的話","版權頁","封底"];
+var TOTAL_VIEWS = 16;
+
+var PAGES = [];
+for(var i=0;i<30;i++){ PAGES.push("pages/p" + (i<10?"0":"") + i + ".jpg"); }
+
+var stage = document.getElementById("stage");
+var bookEl = document.getElementById("book");
+var audio = document.getElementById("audio");
+var playBtn = document.getElementById("playBtn");
+var seek = document.getElementById("seek");
+var timeEl = document.getElementById("time");
+var syncToggle = document.getElementById("syncToggle");
+var viewLabel = document.getElementById("viewLabel");
+var toast = document.getElementById("toast");
+
+function showToast(msg){
+  toast.textContent = msg; toast.classList.add("show");
+  clearTimeout(showToast._t); showToast._t = setTimeout(function(){toast.classList.remove("show");},2200);
+}
+
+/* ---------- 建立翻頁書 ---------- */
+var pageFlip = new St.PageFlip(bookEl, {
+  width: 1000, height: 939,
+  size: "stretch",
+  minWidth: 260, maxWidth: 1100,
+  minHeight: 244, maxHeight: 1034,
+  showCover: true,
+  maxShadowOpacity: 0.45,
+  mobileScrollSupport: false,
+  flippingTime: 800,
+  usePortrait: true
+});
+pageFlip.loadFromImages(PAGES);
+
+function pageToView(p){ return p === 0 ? 0 : Math.min(15, Math.floor((p+1)/2)); }
+function viewToPage(v){ return v === 0 ? 0 : Math.min(29, v*2 - 1); }
+
+var calibrating = false;
+var currentView = 0;
+var suppressSeek = false;
+var lastAutoFlip = 0;
+
+function updateLabel(){
+  viewLabel.textContent = VIEW_NAMES[currentView] || "";
+}
+// 封面/封底時把書移到正中間(像闔上的書)
+function applyShift(){
+  var landscape = pageFlip.getOrientation && pageFlip.getOrientation() === "landscape";
+  if(!landscape){ bookEl.style.transform = ""; return; }
+  if(currentView === 0) bookEl.style.transform = "translateX(-25%)";
+  else if(currentView === 15) bookEl.style.transform = "translateX(25%)";
+  else bookEl.style.transform = "";
+}
+pageFlip.on("changeOrientation", applyShift);
+window.addEventListener("resize", applyShift);
+updateLabel();
+setTimeout(applyShift, 50);
+
+pageFlip.on("flip", function(e){
+  var v = pageToView(e.data);
+  if(v === currentView) return;
+  currentView = v;
+  updateLabel();
+  applyShift();
+  // 手動翻頁 → 音檔跳到該頁時間
+  if(!suppressSeek && !calibrating && syncToggle.checked && SYNC_TIMES[v] != null && SYNC_TIMES[v] < (audio.duration || 9999) - 0.5){
+    audio.currentTime = SYNC_TIMES[v];
+  }
+  suppressSeek = false;
+});
+
+document.getElementById("prevBtn").onclick = function(){ pageFlip.flipPrev(); };
+document.getElementById("nextBtn").onclick = function(){ pageFlip.flipNext(); };
+document.addEventListener("keydown", function(e){
+  if(e.key === "ArrowLeft") pageFlip.flipPrev();
+  if(e.key === "ArrowRight") pageFlip.flipNext();
+  if(e.key === " " && !calibrating){ e.preventDefault(); togglePlay(); }
+});
+
+/* ---------- 播放控制 ---------- */
+function fmt(t){
+  t = Math.max(0, Math.floor(t||0));
+  return Math.floor(t/60) + ":" + ("0"+(t%60)).slice(-2);
+}
+function togglePlay(){
+  if(audio.paused){ audio.play(); } else { audio.pause(); }
+}
+playBtn.onclick = togglePlay;
+audio.addEventListener("play", function(){ playBtn.textContent = "❚❚"; playBtn.setAttribute("aria-label","暫停"); });
+audio.addEventListener("pause", function(){ playBtn.textContent = "▶"; playBtn.setAttribute("aria-label","播放"); });
+audio.addEventListener("ended", function(){ playBtn.textContent = "▶"; });
+
+var seeking = false;
+seek.addEventListener("input", function(){
+  seeking = true;
+  var t = seek.value/1000 * (audio.duration||0);
+  timeEl.textContent = fmt(t) + " / " + fmt(audio.duration);
+  seek.style.setProperty("--p", (seek.value/10)+"%");
+});
+seek.addEventListener("change", function(){
+  audio.currentTime = seek.value/1000 * (audio.duration||0);
+  seeking = false;
+});
+
+audio.addEventListener("timeupdate", function(){
+  if(!seeking){
+    var p = (audio.currentTime/(audio.duration||1))*1000;
+    seek.value = p;
+    seek.style.setProperty("--p", (p/10)+"%");
+    timeEl.textContent = fmt(audio.currentTime) + " / " + fmt(audio.duration);
+  }
+  if(calibrating) return;
+  if(!syncToggle.checked) return;
+  if(Date.now() - lastAutoFlip < 1100) return; // 翻頁動畫中,先不要再翻
+  // 音檔時間 → 應該在哪個 view
+  var t = audio.currentTime, target = 0;
+  for(var i=0;i<SYNC_TIMES.length;i++){ if(t >= SYNC_TIMES[i]) target = i; }
+  if(audio.paused) return;
+  if(pageFlip.getOrientation() === "portrait"){
+    // 手機單頁模式:一個跨頁時間分前後半,先左頁再右頁
+    var tp = viewToPage(target);
+    if(target > 0 && target < 15){
+      var t0 = SYNC_TIMES[target];
+      var t1 = (SYNC_TIMES[target+1] != null && SYNC_TIMES[target+1] < 9000) ? SYNC_TIMES[target+1] : Math.min((audio.duration||t0+20), t0+20);
+      if(t - t0 > (t1 - t0)/2) tp = Math.min(29, tp + 1);
+    }
+    if(tp !== pageFlip.getCurrentPageIndex()){
+      lastAutoFlip = Date.now();
+      suppressSeek = true;
+      pageFlip.flip(tp);
+    }
+    return;
+  }
+  var actual = pageToView(pageFlip.getCurrentPageIndex());
+  if(target !== actual){
+    lastAutoFlip = Date.now();
+    suppressSeek = true;
+    pageFlip.flip(viewToPage(target));
+  }
+});
+audio.addEventListener("loadedmetadata", function(){
+  timeEl.textContent = "0:00 / " + fmt(audio.duration);
+});
+
+/* ---------- 放大檢視 ---------- */
+var zOverlay = document.getElementById("zoomOverlay");
+var zViewport = document.getElementById("zoomViewport");
+var zContent = document.getElementById("zoomContent");
+var Z = {s:1, tx:0, ty:0, baseW:0, baseH:0, open:false};
+
+function viewImages(v){
+  if(v === 0) return [PAGES[0]];
+  if(v === 15) return [PAGES[29]];
+  if(pageFlip.getOrientation() === "portrait") return [PAGES[pageFlip.getCurrentPageIndex()]];
+  return [PAGES[v*2-1], PAGES[v*2]];
+}
+function zBuild(){
+  var imgs = viewImages(currentView);
+  zContent.innerHTML = imgs.map(function(s){return '<img src="'+s+'" draggable="false">';}).join("");
+  var ratio = imgs.length * (1300/1221); // 每半頁寬高比
+  var vw = window.innerWidth, vh = window.innerHeight;
+  var pad = 0.92;
+  Z.baseH = Math.min(vh*pad, (vw*pad)/ratio);
+  Z.baseW = Z.baseH * ratio;
+  zContent.style.height = Z.baseH + "px";
+  zContent.style.width = Z.baseW + "px";
+  Z.s = 1; zClamp(); zApply();
+}
+function zApply(){
+  zContent.style.transform = "translate("+Z.tx+"px,"+Z.ty+"px) scale("+Z.s+")";
+}
+function zClamp(){
+  var vw = window.innerWidth, vh = window.innerHeight;
+  var w = Z.baseW*Z.s, h = Z.baseH*Z.s;
+  if(w <= vw) Z.tx = (vw-w)/2; else Z.tx = Math.min(0, Math.max(vw-w, Z.tx));
+  if(h <= vh) Z.ty = (vh-h)/2; else Z.ty = Math.min(0, Math.max(vh-h, Z.ty));
+}
+function zZoomAt(px, py, factor){
+  var ns = Math.min(4, Math.max(1, Z.s*factor));
+  Z.tx = px - (px - Z.tx) * (ns/Z.s);
+  Z.ty = py - (py - Z.ty) * (ns/Z.s);
+  Z.s = ns; zClamp(); zApply();
+}
+function zOpen(){
+  Z.open = true;
+  zOverlay.classList.add("open");
+  zBuild();
+}
+function zCloseFn(){
+  Z.open = false;
+  zOverlay.classList.remove("open");
+}
+document.getElementById("zoomBtn").onclick = zOpen;
+document.getElementById("zoomClose").onclick = zCloseFn;
+document.getElementById("zIn").onclick = function(){ zZoomAt(window.innerWidth/2, window.innerHeight/2, 1.4); };
+document.getElementById("zOut").onclick = function(){ zZoomAt(window.innerWidth/2, window.innerHeight/2, 1/1.4); };
+document.getElementById("zPrev").onclick = function(){ pageFlip.flipPrev(); };
+document.getElementById("zNext").onclick = function(){ pageFlip.flipNext(); };
+document.addEventListener("keydown", function(e){ if(e.key === "Escape" && Z.open) zCloseFn(); });
+window.addEventListener("resize", function(){ if(Z.open) zBuild(); });
+pageFlip.on("flip", function(){ if(Z.open) setTimeout(zBuild, 60); });
+
+// 滾輪縮放
+zViewport.addEventListener("wheel", function(e){
+  e.preventDefault();
+  zZoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.15 : 1/1.15);
+}, {passive:false});
+
+// 拖曳平移 + 雙指縮放(Pointer Events)
+var pointers = {};
+var lastDist = 0, lastMid = null;
+zViewport.addEventListener("pointerdown", function(e){
+  pointers[e.pointerId] = {x:e.clientX, y:e.clientY};
+  zViewport.setPointerCapture(e.pointerId);
+  zViewport.classList.add("dragging");
+  var ids = Object.keys(pointers);
+  if(ids.length === 2){
+    var a = pointers[ids[0]], b = pointers[ids[1]];
+    lastDist = Math.hypot(a.x-b.x, a.y-b.y);
+    lastMid = {x:(a.x+b.x)/2, y:(a.y+b.y)/2};
+  }
+});
+zViewport.addEventListener("pointermove", function(e){
+  if(!pointers[e.pointerId]) return;
+  var prev = pointers[e.pointerId];
+  pointers[e.pointerId] = {x:e.clientX, y:e.clientY};
+  var ids = Object.keys(pointers);
+  if(ids.length === 1){
+    Z.tx += e.clientX - prev.x;
+    Z.ty += e.clientY - prev.y;
+    zClamp(); zApply();
+  }else if(ids.length === 2){
+    var a = pointers[ids[0]], b = pointers[ids[1]];
+    var dist = Math.hypot(a.x-b.x, a.y-b.y);
+    var mid = {x:(a.x+b.x)/2, y:(a.y+b.y)/2};
+    if(lastDist > 0){
+      zZoomAt(mid.x, mid.y, dist/lastDist);
+      Z.tx += mid.x - lastMid.x;
+      Z.ty += mid.y - lastMid.y;
+      zClamp(); zApply();
+    }
+    lastDist = dist; lastMid = mid;
+  }
+});
+function zPointerUp(e){
+  delete pointers[e.pointerId];
+  if(Object.keys(pointers).length < 2){ lastDist = 0; lastMid = null; }
+  if(Object.keys(pointers).length === 0) zViewport.classList.remove("dragging");
+}
+zViewport.addEventListener("pointerup", zPointerUp);
+zViewport.addEventListener("pointercancel", zPointerUp);
+
+// 雙擊 / 雙點快速縮放
+var lastTap = 0, lastTapPos = null;
+zViewport.addEventListener("pointerup", function(e){
+  var now = Date.now();
+  if(now - lastTap < 320 && lastTapPos && Math.hypot(e.clientX-lastTapPos.x, e.clientY-lastTapPos.y) < 30){
+    if(Z.s > 1.05){ Z.s = 1; zClamp(); zApply(); }
+    else zZoomAt(e.clientX, e.clientY, 2.5);
+    lastTap = 0;
+  }else{
+    lastTap = now; lastTapPos = {x:e.clientX, y:e.clientY};
+  }
+});
+</script>
+</body>
+</html>
